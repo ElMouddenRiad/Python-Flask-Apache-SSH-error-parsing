@@ -1,0 +1,147 @@
+{% extends "layout.html" %}
+
+{% block title %}Security Dashboard | ProjetWebLog{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+    .dashboard-container {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+    }
+    .chart-container {
+        width: 45%;
+        margin: 10px;
+    }
+    .header-container {
+        width: 100%;
+        text-align: center;
+        margin-bottom: 20px;
+    }
+    .header-container h2 {
+        margin: 0;
+    }
+    @media (max-width: 900px) {
+        .chart-container {
+            width: 100%;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="header-container">
+    <h2>Total Failed Attempts: {{ total_failed_attempts }}</h2>
+</div>
+
+<div class="dashboard-container">
+    <div class="chart-container">
+        <h2>Failed Attempts by IP</h2>
+        <canvas id="failedAttemptsByIpChart"></canvas>
+    </div>
+
+    <div class="chart-container">
+        <h2>Failed Attempts by Country</h2>
+        <canvas id="failedAttemptsByCountryChart"></canvas>
+    </div>
+
+    <div class="chart-container">
+        <h2>Failed Attempts by Period</h2>
+        <canvas id="failedAttemptsByPeriodChart"></canvas>
+    </div>
+
+    <div class="chart-container">
+        <h2>Failed Attempts Trend</h2>
+        <canvas id="failedAttemptsTrendChart"></canvas>
+    </div>
+
+    <div class="chart-container">
+        <h2>Max Attempts Exceeded by IP</h2>
+        <canvas id="maxAttemptsExceededChart"></canvas>
+    </div>
+</div>
+
+<script id="failedAttemptsByIpData" type="application/json">
+    {{ failed_attempts_by_ip | tojson | safe }}
+</script>
+<script id="failedAttemptsByCountryData" type="application/json">
+    {{ failed_attempts_by_country | tojson | safe }}
+</script>
+<script id="failedAttemptsByPeriodData" type="application/json">
+    {{ failed_attempts_by_period | tojson | safe }}
+</script>
+<script id="failedAttemptsTrendData" type="application/json">
+    {{ failed_attempts_trend | tojson | safe }}
+</script>
+<script id="maxAttemptsExceededData" type="application/json">
+    {{ max_attempts_exceeded | tojson | safe }}
+</script>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        var failedAttemptsByIpData = JSON.parse(document.getElementById('failedAttemptsByIpData').textContent);
+        var failedAttemptsByCountryData = JSON.parse(document.getElementById('failedAttemptsByCountryData').textContent);
+        var failedAttemptsByPeriodData = JSON.parse(document.getElementById('failedAttemptsByPeriodData').textContent);
+        var failedAttemptsTrendData = JSON.parse(document.getElementById('failedAttemptsTrendData').textContent);
+        var maxAttemptsExceededData = JSON.parse(document.getElementById('maxAttemptsExceededData').textContent);
+
+        function createChart(ctx, labels, data, label) {
+            return new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: label,
+                        data: data,
+                        backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                        borderColor: 'rgba(54, 162, 235, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+
+        var ipLabels = failedAttemptsByIpData.map(function(item) { return item[0]; });
+        var ipData = failedAttemptsByIpData.map(function(item) { return item[1]; });
+        var ctxFailedAttemptsByIp = document.getElementById('failedAttemptsByIpChart').getContext('2d');
+        createChart(ctxFailedAttemptsByIp, ipLabels, ipData, 'Attempts');
+
+        var countryLabels = Object.keys(failedAttemptsByCountryData);
+        var countryData = Object.values(failedAttemptsByCountryData);
+        var ctxFailedAttemptsByCountry = document.getElementById('failedAttemptsByCountryChart').getContext('2d');
+        createChart(ctxFailedAttemptsByCountry, countryLabels, countryData, 'Attempts');
+
+        var periodLabels = failedAttemptsByPeriodData.map(function(item) { return item.period; });
+        var periodData = failedAttemptsByPeriodData.map(function(item) { return item.attempts; });
+        var ctxFailedAttemptsByPeriod = document.getElementById('failedAttemptsByPeriodChart').getContext('2d');
+        createChart(ctxFailedAttemptsByPeriod, periodLabels, periodData, 'Attempts');
+
+        var weeklyLabels = failedAttemptsTrendData.weekly.map(function(item) { return item.week; });
+        var weeklyData = failedAttemptsTrendData.weekly.map(function(item) { return item.attempts; });
+        var monthlyLabels = failedAttemptsTrendData.monthly.map(function(item) { return item.month; });
+        var monthlyData = failedAttemptsTrendData.monthly.map(function(item) { return item.attempts; });
+        var ctxFailedAttemptsTrend = document.getElementById('failedAttemptsTrendChart').getContext('2d');
+        createChart(
+            ctxFailedAttemptsTrend,
+            weeklyLabels.concat(monthlyLabels),
+            weeklyData.concat(monthlyData),
+            'Attempts'
+        );
+
+        var maxIpLabels = maxAttemptsExceededData.map(function(item) { return item.client_ip; });
+        var maxIpData = maxAttemptsExceededData.map(function(item) { return item.attempts; });
+        var ctxMaxAttemptsExceeded = document.getElementById('maxAttemptsExceededChart').getContext('2d');
+        createChart(ctxMaxAttemptsExceeded, maxIpLabels, maxIpData, 'Attempts');
+    });
+</script>
+{% endblock %}

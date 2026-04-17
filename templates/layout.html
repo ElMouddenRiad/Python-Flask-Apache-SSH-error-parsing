@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}ProjetWebLog{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block head_extra %}{% endblock %}
+</head>
+<body>
+    <header class="site-header">
+        <h1 class="site-title">ProjetWebLog</h1>
+        <nav class="site-nav">
+            <a href="/">Accueil</a>
+            <a href="/web">Web</a>
+            <a href="/security">Security</a>
+            <a href="/user-agent">User-Agent</a>
+            <a href="/geoip">GeoIP</a>
+            <a href="/error">Error</a>
+        </nav>
+    </header>
+    <main class="page-content">
+        {% block content %}{% endblock %}
+    </main>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

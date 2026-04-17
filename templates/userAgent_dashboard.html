@@ -1,0 +1,118 @@
+{% extends "layout.html" %}
+
+{% block title %}User-Agent Dashboard | ProjetWebLog{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+    .dashboard-container {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-around;
+    }
+    .chart-container {
+        width: 45%;
+        margin: 10px;
+    }
+    @media (max-width: 900px) {
+        .chart-container {
+            width: 100%;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<h1>User Agent Dashboard</h1>
+
+<div class="dashboard-container">
+    <div class="chart-container">
+        <h2>Operating Systems</h2>
+        <canvas id="osChart"></canvas>
+    </div>
+    <div class="chart-container">
+        <h2>Browsers</h2>
+        <canvas id="browserChart"></canvas>
+    </div>
+</div>
+
+<script id="browserData" type="application/json">
+    {{ user_agent_stats.browser_stats | tojson | safe }}
+</script>
+<script id="osData" type="application/json">
+    {{ user_agent_stats.os_stats | tojson | safe }}
+</script>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        var browserData = JSON.parse(document.getElementById('browserData').textContent);
+        var osData = JSON.parse(document.getElementById('osData').textContent);
+
+        function createChart(ctx, labels, hitsData, visitorsData, labelHits, labelVisitors) {
+            var datasets = [
+                {
+                    label: labelHits,
+                    data: hitsData,
+                    backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    borderWidth: 1
+                },
+                {
+                    label: labelVisitors,
+                    data: visitorsData,
+                    backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                    borderColor: 'rgba(255, 99, 132, 1)',
+                    borderWidth: 1
+                }
+            ];
+
+            return new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: datasets
+                },
+                options: {
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+
+        function processUserAgentData(data) {
+            return {
+                labels: data.map(function(item) { return item.browser || item.os; }),
+                hits: data.map(function(item) { return item.hits; }),
+                visitors: data.map(function(item) { return item.visitors; })
+            };
+        }
+
+        var browserProcessed = processUserAgentData(browserData);
+        var ctxBrowser = document.getElementById('browserChart').getContext('2d');
+        createChart(
+            ctxBrowser,
+            browserProcessed.labels,
+            browserProcessed.hits,
+            browserProcessed.visitors,
+            'Hits',
+            'Visitors'
+        );
+
+        var osProcessed = processUserAgentData(osData);
+        var ctxOS = document.getElementById('osChart').getContext('2d');
+        createChart(
+            ctxOS,
+            osProcessed.labels,
+            osProcessed.hits,
+            osProcessed.visitors,
+            'Hits',
+            'Visitors'
+        );
+    });
+</script>
+{% endblock %}

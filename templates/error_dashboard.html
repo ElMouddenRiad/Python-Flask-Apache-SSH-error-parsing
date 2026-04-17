@@ -1,0 +1,101 @@
+{% extends "layout.html" %}
+
+{% block title %}Error Dashboard | ProjetWebLog{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+    .dashboard-container {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-around;
+    }
+    .chart-container {
+        width: 45%;
+        margin: 10px;
+    }
+    @media (max-width: 900px) {
+        .chart-container {
+            width: 100%;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<h1>Error Log Dashboard</h1>
+<h2>Total PIDs: {{ sum_of_pids }}</h2>
+<h2>Total Errors: {{ sum_of_errors }}</h2>
+
+<div class="dashboard-container">
+    <div class="chart-container">
+        <h2>Error Logs by Level</h2>
+        <canvas id="errorLogsByLevelChart"></canvas>
+    </div>
+    <div class="chart-container">
+        <h2>Unique PIDs by Error Level</h2>
+        <canvas id="uniquePidsByErrorLevelChart"></canvas>
+    </div>
+</div>
+
+<script id="errorLogsByLevelData" type="application/json">
+    {{ error_logs_by_levels | tojson | safe }}
+</script>
+<script id="uniquePidsByLevelData" type="application/json">
+    {{ unique_pids_by_level | tojson | safe }}
+</script>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        var errorLogsByLevelData = JSON.parse(document.getElementById('errorLogsByLevelData').textContent);
+        var uniquePidsByLevelData = JSON.parse(document.getElementById('uniquePidsByLevelData').textContent);
+
+        function createChart(ctx, labels, data, label) {
+            return new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: label,
+                        data: data,
+                        backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                        borderColor: 'rgba(54, 162, 235, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+
+        var errorLogsByLevelLabels = errorLogsByLevelData.map(function(log) { return log.level; });
+        var errorLogsByLevelCounts = errorLogsByLevelData.map(function(log) { return log.count; });
+
+        var ctxErrorLogsByLevel = document.getElementById('errorLogsByLevelChart').getContext('2d');
+        createChart(
+            ctxErrorLogsByLevel,
+            errorLogsByLevelLabels,
+            errorLogsByLevelCounts,
+            'Error Logs by Level'
+        );
+
+        var uniquePidsByLevelLabels = uniquePidsByLevelData.map(function(log) { return log.level; });
+        var uniquePidsByLevelCounts = uniquePidsByLevelData.map(function(log) { return log.unique_pids; });
+
+        var ctxUniquePidsByLevel = document.getElementById('uniquePidsByErrorLevelChart').getContext('2d');
+        createChart(
+            ctxUniquePidsByLevel,
+            uniquePidsByLevelLabels,
+            uniquePidsByLevelCounts,
+            'Unique PIDs by Error Level'
+        );
+    });
+</script>
+{% endblock %}

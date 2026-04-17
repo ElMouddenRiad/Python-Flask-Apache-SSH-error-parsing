@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Local configuration and secrets
+.env
+
+# Logs and runtime artifacts
+*.log
+*.err.log
+*.out.log
+
+# IDE
+.vscode/
+*.swp
+*.swo
+
+# macOS / Windows metadata
+.DS_Store
+Thumbs.db
+
+# Databases and large local assets
+*.db
+*.sqlite
+GeoLite2-City.mmdb
+files/GeoLite2-City.mmdb
+files/*
+!files/.gitkeep

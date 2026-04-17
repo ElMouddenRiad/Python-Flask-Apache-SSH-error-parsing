@@ -1,0 +1,285 @@
+{% extends "layout.html" %}
+
+{% block title %}Web Dashboard | ProjetWebLog{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+    .header {
+        display: flex;
+        justify-content: space-around;
+        padding: 20px;
+        background-color: #f8f9fa;
+        border-bottom: 2px solid #e9ecef;
+        margin-bottom: 20px;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+    .header .stat {
+        text-align: center;
+    }
+    .header .stat h2 {
+        margin: 0;
+        font-size: 24px;
+    }
+    .header .stat p {
+        margin: 5px 0 0;
+        font-size: 18px;
+    }
+    .dashboard-container {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-around;
+    }
+    .chart-container {
+        width: 45%;
+        margin: 10px;
+    }
+    @media (max-width: 900px) {
+        .chart-container {
+            width: 100%;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="header">
+    <div class="stat">
+        <h2>Total Requests</h2>
+        <p>{{ totals.total_requests }}</p>
+    </div>
+    <div class="stat">
+        <h2>Total Unique Visitors</h2>
+        <p>{{ totals.total_unique_visitors }}</p>
+    </div>
+    <div class="stat">
+        <h2>Total Requested Files</h2>
+        <p>{{ totals.total_requested_files }}</p>
+    </div>
+    <div class="stat">
+        <h2>Total Static Requests</h2>
+        <p>{{ totals.total_static_requests }}</p>
+    </div>
+    <div class="stat">
+        <h2>Total Visitor Hostnames and IPs</h2>
+        <p>{{ totals.total_visitor_hostnames_and_ips }}</p>
+    </div>
+    <div class="stat">
+        <h2>Total Referrer URLs</h2>
+        <p>{{ totals.total_referrer_urls }}</p>
+    </div>
+</div>
+
+<h1>Web Dashboard</h1>
+
+<div class="dashboard-container">
+    <div class="chart-container">
+        <h2>Unique Visitors Per Day - Including Spiders</h2>
+        <canvas id="uniqueVisitorsChart"></canvas>
+    </div>
+    <div class="chart-container">
+        <h2>Requested Files (URLs)</h2>
+        <canvas id="requestedFilesChart"></canvas>
+    </div>
+    <div class="chart-container">
+        <h2>Static Requests</h2>
+        <canvas id="staticRequestsChart"></canvas>
+    </div>
+    <div class="chart-container">
+        <h2>Visitor Hostnames and IPs</h2>
+        <canvas id="visitorHostnamesIpsChart"></canvas>
+    </div>
+    <div class="chart-container">
+        <h2>Referrer URLs</h2>
+        <canvas id="referrerUrlsChart"></canvas>
+    </div>
+    <div class="chart-container">
+        <h2>Time Distribution</h2>
+        <canvas id="timeDistributionChart"></canvas>
+    </div>
+</div>
+
+<script id="uniqueVisitorsData" type="application/json">
+    {{ unique_visitors_per_day | tojson | safe }}
+</script>
+<script id="requestedFilesData" type="application/json">
+    {{ requested_files | tojson | safe }}
+</script>
+<script id="staticRequestsData" type="application/json">
+    {{ static_requests | tojson | safe }}
+</script>
+<script id="visitorHostnamesIpsData" type="application/json">
+    {{ visitor_hostnames_and_ips | tojson | safe }}
+</script>
+<script id="referrerUrlsData" type="application/json">
+    {{ referrer_urls | tojson | safe }}
+</script>
+<script id="timeDistributionData" type="application/json">
+    {{ time_distribution | tojson | safe }}
+</script>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        var uniqueVisitorsData = JSON.parse(document.getElementById('uniqueVisitorsData').textContent);
+        var requestedFilesData = JSON.parse(document.getElementById('requestedFilesData').textContent);
+        var staticRequestsData = JSON.parse(document.getElementById('staticRequestsData').textContent);
+        var visitorHostnamesIpsData = JSON.parse(document.getElementById('visitorHostnamesIpsData').textContent);
+        var referrerUrlsData = JSON.parse(document.getElementById('referrerUrlsData').textContent);
+
+        function createChart(ctx, labels, hitsData, visitorsData, labelHits, labelVisitors) {
+            var datasets = [
+                {
+                    label: labelHits,
+                    data: hitsData,
+                    backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    borderWidth: 1
+                }
+            ];
+
+            if (visitorsData && visitorsData.length) {
+                datasets.push({
+                    label: labelVisitors,
+                    data: visitorsData,
+                    backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                    borderColor: 'rgba(255, 99, 132, 1)',
+                    borderWidth: 1
+                });
+            }
+
+            return new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels.map(function(label) {
+                        return label.length > 20 ? label.substr(0, 20) + '...' : label;
+                    }),
+                    datasets: datasets
+                },
+                options: {
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    },
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                title: function(tooltipItems) {
+                                    return labels[tooltipItems[0].dataIndex];
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function processFileData(data) {
+            return {
+                labels: data.map(function(item) { return item.name; }),
+                hits: data.map(function(item) { return item.hits; }),
+                visitors: data.map(function(item) { return item.visitors || 0; })
+            };
+        }
+
+        var ctxUniqueVisitors = document.getElementById('uniqueVisitorsChart').getContext('2d');
+        createChart(
+            ctxUniqueVisitors,
+            uniqueVisitorsData.map(function(day) { return day[0]; }),
+            uniqueVisitorsData.map(function(day) { return day[1]; }),
+            uniqueVisitorsData.map(function(day) { return day[2]; }),
+            'Hits',
+            'Visitors'
+        );
+
+        var requestedFilesProcessed = processFileData(requestedFilesData);
+        var ctxRequestedFiles = document.getElementById('requestedFilesChart').getContext('2d');
+        createChart(
+            ctxRequestedFiles,
+            requestedFilesProcessed.labels,
+            requestedFilesProcessed.hits,
+            requestedFilesProcessed.visitors,
+            'Hits',
+            'Visitors'
+        );
+
+        var staticRequestsProcessed = processFileData(staticRequestsData);
+        var ctxStaticRequests = document.getElementById('staticRequestsChart').getContext('2d');
+        createChart(
+            ctxStaticRequests,
+            staticRequestsProcessed.labels,
+            staticRequestsProcessed.hits,
+            [],
+            'Hits',
+            'Visitors'
+        );
+
+        var visitorHostnamesIpsProcessed = processFileData(visitorHostnamesIpsData);
+        var ctxVisitorHostnamesIps = document.getElementById('visitorHostnamesIpsChart').getContext('2d');
+        createChart(
+            ctxVisitorHostnamesIps,
+            visitorHostnamesIpsProcessed.labels,
+            visitorHostnamesIpsProcessed.hits,
+            [],
+            'Hits',
+            'Visitors'
+        );
+
+        var referrerUrlsProcessed = processFileData(referrerUrlsData);
+        var ctxReferrerUrls = document.getElementById('referrerUrlsChart').getContext('2d');
+        createChart(
+            ctxReferrerUrls,
+            referrerUrlsProcessed.labels,
+            referrerUrlsProcessed.hits,
+            [],
+            'Hits',
+            'Visitors'
+        );
+    });
+</script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        var timeDistributionData = JSON.parse(document.getElementById('timeDistributionData').textContent);
+
+        var labels = timeDistributionData.map(function(data) { return data.hour + ':00'; });
+        var hits = timeDistributionData.map(function(data) { return data.hits; });
+        var visitors = timeDistributionData.map(function(data) { return data.visitors; });
+
+        var ctxTimeDistribution = document.getElementById('timeDistributionChart').getContext('2d');
+        new Chart(ctxTimeDistribution, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Hits',
+                        data: hits,
+                        backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                        borderColor: 'rgba(54, 162, 235, 1)',
+                        borderWidth: 1,
+                        fill: true
+                    },
+                    {
+                        label: 'Visitors',
+                        data: visitors,
+                        backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                        borderColor: 'rgba(255, 99, 132, 1)',
+                        borderWidth: 1,
+                        fill: true
+                    }
+                ]
+            },
+            options: {
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,104 @@
+{% extends "layout.html" %}
+
+{% block title %}GeoIP Dashboard | ProjetWebLog{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster/dist/leaflet.markercluster.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster/dist/MarkerCluster.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster/dist/MarkerCluster.Default.css" />
+<style>
+    #map {
+        height: 500px;
+        margin-bottom: 20px;
+    }
+    .chart-container {
+        width: 50%;
+        margin: auto;
+    }
+    @media (max-width: 900px) {
+        .chart-container {
+            width: 100%;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<h1>GeoIP Dashboard</h1>
+<div id="map"></div>
+
+<div class="chart-container">
+    <h2>GeoIP Data by Country</h2>
+    <canvas id="geoipChart"></canvas>
+</div>
+
+<script id="geoIpData" type="application/json">
+    {{ all_geo_ip | tojson | safe }}
+</script>
+<script id="ipCountData" type="application/json">
+    {{ ip_count_by_country | tojson | safe }}
+</script>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        var geoIpData = JSON.parse(document.getElementById('geoIpData').textContent);
+
+        if (geoIpData.length > 0) {
+            var map = L.map('map').setView([0, 0], 2);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19
+            }).addTo(map);
+
+            var markers = L.markerClusterGroup();
+
+            geoIpData.forEach(function(ip) {
+                var marker = L.marker([ip.latitude, ip.longitude])
+                    .bindPopup(ip.city + ', ' + ip.country);
+                markers.addLayer(marker);
+            });
+
+            map.addLayer(markers);
+        } else {
+            console.log('No data available for map');
+        }
+
+        var ipCountData = JSON.parse(document.getElementById('ipCountData').textContent);
+
+        if (ipCountData.length === 0) {
+            console.log('No data available for chart');
+            return;
+        }
+
+        var ctx = document.getElementById('geoipChart').getContext('2d');
+        var labels = ipCountData.map(function(ip) { return ip.country; });
+        var counts = ipCountData.map(function(ip) { return ip.count; });
+
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Number of IPs',
+                    data: counts,
+                    backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                    borderColor: 'rgba(54, 162, 235, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+    });
+</script>
+{% endblock %}
